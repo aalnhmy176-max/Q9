@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>لوحة الإدارة | Q9 Technologies</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a href="/" class="brand">
+        <svg class="brand-mark" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <rect width="48" height="48" rx="12" fill="#101722" stroke="#168BFF" stroke-width="2" />
+          <circle cx="19" cy="24" r="9" stroke="#F5F7FA" stroke-width="3.2" />
+          <path d="M23.5 28.5L28 33" stroke="#168BFF" stroke-width="3.2" stroke-linecap="round" />
+          <path d="M35 20.5a4.5 4.5 0 1 1-4.5-4.5 4.5 4.5 0 0 1 4.5 4.5v5.5c0 3.2-1.8 5-4.5 5" stroke="#168BFF" stroke-width="3.2" stroke-linecap="round" />
+        </svg>
+        <span class="brand-text">
+          <span class="brand-name">Q9 Admin</span>
+          <span class="brand-sub">PRIVATE CONSOLE</span>
+        </span>
+      </a>
+      <a href="/" class="btn btn-secondary btn-sm">العودة للموقع</a>
+    </div>
+  </header>
+
+  <main class="section">
+    <div class="container">
+      <!-- Login View -->
+      <div id="loginView" style="max-width:440px;margin:48px auto;display:none;">
+        <div class="form-panel">
+          <h1 style="font-size:1.5rem;margin-bottom:8px;">تسجيل دخول الإدارة</h1>
+          <p class="card-text" style="margin-bottom:24px;">هذه اللوحة خاصة ومحمية. لا يمكن للزوار الوصول إلى الطلبات.</p>
+          <form id="loginForm" style="display:grid;gap:16px;">
+            <div class="field">
+              <label for="loginUser">اسم المستخدم</label>
+              <input id="loginUser" class="input" required autocomplete="username" dir="ltr" />
+            </div>
+            <div class="field">
+              <label for="loginPass">كلمة المرور</label>
+              <input id="loginPass" type="password" class="input" required autocomplete="current-password" dir="ltr" />
+            </div>
+            <button type="submit" class="btn btn-primary">دخول</button>
+            <div id="loginError" class="alert alert-error"></div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Dashboard View -->
+      <div id="dashboardView" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;margin-bottom:28px;">
+          <div>
+            <h1 style="font-size:1.85rem;font-weight:800;">إدارة طلبات الأنظمة</h1>
+            <p class="card-text">المستخدم الحالي: <strong id="adminUserBadge">admin</strong></p>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" id="exportCsvBtn">تصدير CSV</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="refreshBtn">تحديث</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="logoutBtn">تسجيل الخروج</button>
+          </div>
+        </div>
+
+        <div class="stats-grid" id="statsGrid"></div>
+
+        <div style="display:flex;gap:10px;margin-bottom:18px;">
+          <button type="button" class="btn btn-primary btn-sm" id="tabRequests">طلبات الأنظمة</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="tabMessages">رسائل التواصل</button>
+        </div>
+
+        <div id="requestsPanel">
+          <div class="toolbar">
+            <input id="searchInput" class="input" style="max-width:340px;" placeholder="بحث بالاسم أو المرجع أو البريد..." />
+            <select id="filterStatus" class="select" style="max-width:200px;">
+              <option value="">جميع الحالات</option>
+              <option value="new">جديد</option>
+              <option value="in_review">قيد المراجعة</option>
+              <option value="contacted">تم التواصل</option>
+              <option value="in_progress">قيد التنفيذ</option>
+              <option value="completed">مكتمل</option>
+              <option value="rejected">مرفوض</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>الرقم المرجعي</th>
+                  <th>العميل / الجهة</th>
+                  <th>نوع النظام</th>
+                  <th>المنصات</th>
+                  <th>الحالة</th>
+                  <th>التاريخ</th>
+                  <th>إجراء</th>
+                </tr>
+              </thead>
+              <tbody id="requestsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="messagesPanel" style="display:none;">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>المرجع</th>
+                  <th>المرسل</th>
+                  <th>الموضوع</th>
+                  <th>الرسالة</th>
+                  <th>التاريخ</th>
+                </tr>
+              </thead>
+              <tbody id="messagesBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="detailModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <button type="button" class="modal-close" id="detailCloseBtn">&times;</button>
+      <div class="modal-body" id="detailBody"></div>
+    </div>
+  </div>
+
+  <script src="/admin.js"></script>
+</body>
+</html>
