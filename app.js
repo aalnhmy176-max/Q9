@@ -1,129 +1,375 @@
 (function () {
+  "use strict";
+
   const FALLBACK_EMAIL = "support@q9.example";
   const DEFAULT_SUBJECT = "مشكلة في طلب نظام - Q9";
 
-  function getContactEmail(config) {
-    if (config && typeof config.contact_email === "string" && config.contact_email.trim()) {
-      return config.contact_email.trim();
-    }
-    return FALLBACK_EMAIL;
+  const state = {
+    lang: localStorage.getItem("q9_lang") || "ar",
+    theme: localStorage.getItem("q9_theme") || "dark",
+    projects: [],
+    siteConfig: null,
+  };
+
+  function esc(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
-  function buildFallbackBox(email, subject) {
-    const existing = document.getElementById("q9-order-fallback");
-    if (existing) existing.remove();
-
-    const safeSubject = encodeURIComponent(subject || DEFAULT_SUBJECT);
-    const box = document.createElement("div");
-    box.id = "q9-order-fallback";
-    box.setAttribute("dir", "rtl");
-    box.style.cssText =
-      "position:relative;z-index:20;max-width:460px;margin:24px auto;padding:22px;border-radius:14px;background:#111827;color:#f9fafb;border:1px solid #374151;text-align:center;font-family:inherit;box-shadow:0 12px 32px rgba(0,0,0,.45);";
-
-    box.innerHTML = `
-      <p style="margin:0 0 8px;font-size:17px;font-weight:700;color:#ffffff;">تعذر فتح نافذة طلب النظام</p>
-      <p style="margin:0 0 14px;font-size:14px;color:#d1d5db;">يمكنك التواصل معنا مباشرة عبر البريد الإلكتروني:</p>
-      <a href="mailto:${email}?subject=${safeSubject}"
-         style="display:inline-block;margin-bottom:14px;padding:8px 12px;border-radius:8px;background:#0f172a;color:#38bdf8;text-decoration:underline;font-weight:600;word-break:break-all;">
-        ${email}
-      </a>
-      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-        <button type="button" id="q9-copy-email-btn"
-          style="padding:9px 16px;border-radius:8px;border:0;background:#2563eb;color:#fff;font-weight:600;cursor:pointer;">
-          نسخ البريد
-        </button>
-        <button type="button" id="q9-close-fallback-btn"
-          style="padding:9px 16px;border-radius:8px;border:1px solid #4b5563;background:transparent;color:#e5e7eb;cursor:pointer;">
-          إغلاق
-        </button>
-      </div>
-    `;
-
-    const copyBtn = box.querySelector("#q9-copy-email-btn");
-    if (copyBtn) {
-      copyBtn.addEventListener("click", () => {
-        const text = email;
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(() => {
-            copyBtn.textContent = "تم النسخ";
-          }).catch(() => {});
-        }
-      });
-    }
-
-    const closeBtn = box.querySelector("#q9-close-fallback-btn");
-    if (closeBtn) {
-      closeBtn.addEventListener("click", () => {
-        const modal = findOrderModal();
-        if (modal) {
-          modal.style.display = "none";
-          modal.classList.remove("open", "active", "show");
-        }
-        box.remove();
-      });
-    }
-
-    return box;
+  function t(key) {
+    const dict = window.Q9_I18N?.[state.lang] || window.Q9_I18N?.ar || {};
+    return dict[key] ?? key;
   }
 
-  function findOrderModal() {
-    return document.querySelector(
-      "#order-modal, .order-modal, [data-order-modal], #request-system-modal, .request-system-modal"
-    );
+  function getContactEmail(cfg) {
+    const c = cfg || state.siteConfig || {};
+    const val = c.contact_email || c.email || "";
+    return typeof val === "string" && val.trim() ? val.trim() : FALLBACK_EMAIL;
   }
 
-  function ensureModalVisible(config) {
-    const email = getContactEmail(config);
-    const subject = (config && config.support_subject) || DEFAULT_SUBJECT;
-    const modal = findOrderModal();
+  function applyThemeAndLang() {
+    const dict = window.Q9_I18N?.[state.lang] || window.Q9_I18N?.ar || {};
+    document.documentElement.lang = dict.lang || state.lang;
+    document.documentElement.dir = dict.dir || (state.lang === "ar" ? "rtl" : "ltr");
+    document.documentElement.setAttribute("data-theme", state.theme);
 
-    if (!modal) {
-      document.body.appendChild(buildFallbackBox(email, subject));
+    const langBtn = document.getElementById("langToggle");
+    if (langBtn) langBtn.textContent = dict.lang_btn || (state.lang === "ar" ? "EN" : "عربي");
+
+    const themeBtn = document.getElementById("themeToggle");
+    if (themeBtn) themeBtn.textContent = state.theme === "dark" ? "☀" : "☾";
+
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      const k = el.getAttribute("data-i18n");
+      if (k && dict[k] !== undefined) el.textContent = dict[k];
+    });
+  }
+
+  function getRouteFromPath(pathname) {
+    const clean = (pathname || "/").replace(/\/+$/, "") || "/";
+    if (clean === "/") return { page: "home", slug: null };
+    if (clean === "/services") return { page: "services", slug: null };
+    if (clean === "/portfolio") return { page: "portfolio", slug: null };
+    if (clean.startsWith("/portfolio/")) return { page: "portfolio", slug: clean.replace("/portfolio/", "") };
+    if (clean === "/request") return { page: "request", slug: null };
+    if (clean === "/about") return { page: "about", slug: null };
+    if (clean === "/contact") return { page: "contact", slug: null };
+    return { page: "home", slug: null };
+  }
+
+  function setActivePage(pageName) {
+    document.querySelectorAll(".page-view").forEach((sec) => {
+      sec.classList.toggle("active", sec.id === `page-${pageName}`);
+      sec.style.display = sec.id === `page-${pageName}` ? "block" : "none";
+    });
+    document.querySelectorAll(".nav-link").forEach((a) => {
+      a.classList.toggle("active", a.getAttribute("data-route") === pageName);
+    });
+    const navLinks = document.getElementById("navLinks");
+    if (navLinks) navLinks.classList.remove("open");
+  }
+
+  async function navigate(path, push = true) {
+    const targetPath = path.startsWith("/") ? path : `/${path}`;
+    if (push && window.location.pathname !== targetPath) {
+      window.history.pushState({}, "", targetPath);
+    }
+    const { page, slug } = getRouteFromPath(targetPath);
+    setActivePage(page);
+    if (slug) {
+      openProjectModalBySlug(slug);
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function renderProjectsGrid(containerId, projects) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    if (!Array.isArray(projects) || !projects.length) {
+      el.innerHTML = `<div class="card"><p class="card-text">${esc(t("portfolio_sub"))}</p></div>`;
       return;
     }
+    el.innerHTML = projects
+      .map((p) => {
+        const title = state.lang === "en" ? p.title_en || p.title_ar : p.title_ar || p.title_en;
+        const summary = state.lang === "en" ? p.summary_en || p.summary_ar : p.summary_ar || p.summary_en;
+        const img = p.image ? `<img src="${esc(p.image)}" alt="${esc(title)}" style="width:100%;max-height:240px;object-fit:cover;border-radius:12px;margin-bottom:14px;" />` : "";
+        return `
+          <article class="card">
+            ${img}
+            <h3 class="card-title">${esc(title)}</h3>
+            <p class="card-text" style="margin-bottom:16px;">${esc(summary)}</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" data-open-project="${esc(p.slug)}">${esc(t("btn_view_details"))}</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-copy-project="${esc(p.slug)}">${esc(t("btn_share_link"))}</button>
+            </div>
+          </article>
+        `;
+      })
+      .join("");
 
+    el.querySelectorAll("[data-open-project]").forEach((btn) => {
+      btn.addEventListener("click", () => openProjectModalBySlug(btn.getAttribute("data-open-project")));
+    });
+    el.querySelectorAll("[data-copy-project]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const slug = btn.getAttribute("data-copy-project");
+        const url = `${window.location.origin}/portfolio/${slug}`;
+        try {
+          await navigator.clipboard.writeText(url);
+          btn.textContent = t("copied_msg");
+        } catch (_) {}
+      });
+    });
+  }
+
+  function openProjectModalBySlug(slug) {
+    const p = state.projects.find((item) => item.slug === slug);
+    const modal = document.getElementById("projectModal");
+    const body = document.getElementById("projectModalBody");
+    if (!modal || !body || !p) return;
+
+    const title = state.lang === "en" ? p.title_en || p.title_ar : p.title_ar || p.title_en;
+    const desc = state.lang === "en" ? p.description_en || p.description_ar || p.summary_en : p.description_ar || p.description_en || p.summary_ar;
+    const features = Array.isArray(p.features) ? p.features : [];
+    const tech = Array.isArray(p.tech) ? p.tech : [];
+
+    body.innerHTML = `
+      <h2 style="margin-bottom:10px;">${esc(title)}</h2>
+      <p style="color:var(--text-muted);margin-bottom:16px;white-space:pre-wrap;">${esc(desc)}</p>
+      ${features.length ? `<h3 style="margin-bottom:8px;">${esc(t("modal_features"))}</h3><ul style="margin-bottom:14px;">${features.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}
+      ${tech.length ? `<h3 style="margin-bottom:8px;">${esc(t("modal_tech"))}</h3><p style="color:var(--text-muted);margin-bottom:18px;">${esc(tech.join(" · "))}</p>` : ""}
+      <button type="button" class="btn btn-primary btn-sm" id="modalRequestSimilarBtn">${esc(t("modal_request_similar"))}</button>
+    `;
+    modal.classList.add("open");
     modal.style.display = "flex";
-    modal.style.opacity = "1";
-    modal.style.visibility = "visible";
-    modal.style.pointerEvents = "auto";
-    modal.style.backgroundColor = modal.style.backgroundColor || "rgba(0, 0, 0, 0.78)";
 
-    const formOrField = modal.querySelector("form, input, textarea, select");
-    const rect = formOrField ? formOrField.getBoundingClientRect() : null;
-    if (!rect || rect.height < 24) {
-      modal.appendChild(buildFallbackBox(email, subject));
+    const reqBtn = document.getElementById("modalRequestSimilarBtn");
+    if (reqBtn) {
+      reqBtn.addEventListener("click", () => {
+        modal.classList.remove("open");
+        modal.style.display = "none";
+        navigate("/request");
+      });
     }
   }
 
-  function loadConfigAndShow() {
-    fetch("/site_config.json", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .catch(() => null)
-      .then((cfg) => ensureModalVisible(cfg));
+  function renderContactChannels() {
+    const box = document.getElementById("contactChannelsBox");
+    if (!box) return;
+    const cfg = state.siteConfig || {};
+    const email = getContactEmail(cfg);
+    const whatsapp = typeof cfg.whatsapp === "string" ? cfg.whatsapp.trim() : "";
+    const subj = encodeURIComponent(cfg.support_subject || DEFAULT_SUBJECT);
+
+    const rows = [
+      `<div style="margin-bottom:12px;">
+        <strong>البريد الإلكتروني:</strong><br/>
+        <a href="mailto:${esc(email)}?subject=${subj}" style="color:var(--blue);text-decoration:underline;">${esc(email)}</a>
+        <button type="button" class="btn btn-secondary btn-sm" id="copyContactEmailBtn" style="margin-inline-start:8px;">نسخ البريد</button>
+      </div>`,
+    ];
+    if (whatsapp) {
+      rows.push(`<div style="margin-bottom:12px;"><strong>واتساب:</strong> <span dir="ltr">${esc(whatsapp)}</span></div>`);
+    }
+    box.innerHTML = rows.join("");
+
+    const copyBtn = document.getElementById("copyContactEmailBtn");
+    if (copyBtn) {
+      copyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(email);
+          copyBtn.textContent = "تم النسخ";
+        } catch (_) {}
+      });
+    }
   }
 
-  document.addEventListener("click", (event) => {
-    const target = event.target.closest(
-      "[data-open-order], #order-system-btn, .order-system-btn, #order-btn, .order-btn, button, a"
-    );
-    if (!target) return;
+  function injectRequestFallbackEmail() {
+    const form = document.getElementById("requestForm");
+    if (!form || document.getElementById("q9RequestMailFallback")) return;
+    const email = getContactEmail();
+    const subj = encodeURIComponent(DEFAULT_SUBJECT);
+    const box = document.createElement("div");
+    box.id = "q9RequestMailFallback";
+    box.style.cssText =
+      "margin-top:18px;padding:14px 16px;border-radius:12px;background:#111827;border:1px solid #374151;color:#e5e7eb;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;";
+    box.innerHTML = `
+      <span style="font-size:0.9rem;">تواجه مشكلة في إرسال الطلب؟ تواصل مباشرة: <a href="mailto:${esc(email)}?subject=${subj}" style="color:#38bdf8;text-decoration:underline;">${esc(email)}</a></span>
+      <button type="button" class="btn btn-secondary btn-sm" id="q9CopyFallbackMail">نسخ البريد</button>
+    `;
+    form.appendChild(box);
+    document.getElementById("q9CopyFallbackMail")?.addEventListener("click", async (ev) => {
+      try {
+        await navigator.clipboard.writeText(email);
+        ev.currentTarget.textContent = "تم النسخ";
+      } catch (_) {}
+    });
+  }
 
-    const text = (target.textContent || "").trim();
-    const isOrderTrigger =
-      target.hasAttribute("data-open-order") ||
-      text.includes("اطلب نظام") ||
-      text.includes("طلب نظام");
-
-    if (!isOrderTrigger) return;
-
-    setTimeout(loadConfigAndShow, 140);
-  });
-
-  window.addEventListener("error", () => {
-    if (document.getElementById("q9-order-fallback")) return;
-    const modal = findOrderModal();
-    if (modal && getComputedStyle(modal).display !== "none") {
-      loadConfigAndShow();
+  async function fetchChallengeToken() {
+    try {
+      const res = await fetch("/api/challenge", { cache: "no-store" });
+      if (!res.ok) return "";
+      const data = await res.json();
+      return data.token || "";
+    } catch (_) {
+      return "";
     }
+  }
+
+  function showAlert(el, type, msg) {
+    if (!el) return;
+    el.className = `alert show alert-${type}`;
+    el.textContent = msg;
+  }
+
+  async function bindForms() {
+    const reqForm = document.getElementById("requestForm");
+    if (reqForm) {
+      reqForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const alertEl = document.getElementById("requestAlert");
+        const platforms = Array.from(reqForm.querySelectorAll('input[name="platform"]:checked')).map((i) => i.value);
+        if (!platforms.length) {
+          showAlert(alertEl, "error", "يرجى اختيار منصة واحدة على الأقل.");
+          return;
+        }
+        const token = await fetchChallengeToken();
+        const fd = new FormData(reqForm);
+        fd.set("platforms", JSON.stringify(platforms));
+        fd.set("form_token", token);
+
+        try {
+          const res = await fetch("/api/requests", { method: "POST", body: fd });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.success) {
+            const email = getContactEmail();
+            showAlert(alertEl, "error", `${data.detail || "تعذر إرسال الطلب."} يمكنك التواصل على: ${email}`);
+            return;
+          }
+          showAlert(alertEl, "success", `تم إرسال طلبك بنجاح. الرقم المرجعي: ${data.reference_code}`);
+          reqForm.reset();
+        } catch (_) {
+          const email = getContactEmail();
+          showAlert(alertEl, "error", `تعذر الاتصال بالخادم. تواصل معنا مباشرة على: ${email}`);
+        }
+      });
+    }
+
+    const contactForm = document.getElementById("contactForm");
+    if (contactForm) {
+      contactForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const alertEl = document.getElementById("contactAlert");
+        const token = await fetchChallengeToken();
+        const payload = {
+          sender_name: contactForm.querySelector('[name="sender_name"]')?.value.trim() || "",
+          email: contactForm.querySelector('[name="email"]')?.value.trim() || "",
+          phone: contactForm.querySelector('[name="phone"]')?.value.trim() || "",
+          subject: contactForm.querySelector('[name="subject"]')?.value.trim() || "",
+          message: contactForm.querySelector('[name="message"]')?.value.trim() || "",
+          website_url: contactForm.querySelector('[name="website_url"]')?.value || "",
+          form_token: token,
+        };
+        try {
+          const res = await fetch("/api/contact", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.success) {
+            showAlert(alertEl, "error", data.detail || "تعذر إرسال الرسالة.");
+            return;
+          }
+          showAlert(alertEl, "success", `تم إرسال رسالتك بنجاح. المرجع: ${data.reference_code}`);
+          contactForm.reset();
+        } catch (_) {
+          showAlert(alertEl, "error", "تعذر الاتصال بالخادم.");
+        }
+      });
+    }
+  }
+
+  async function loadInitialData() {
+    try {
+      const [cfgRes, projRes] = await Promise.all([
+        fetch("/api/config", { cache: "no-store" }),
+        fetch("/api/projects", { cache: "no-store" }),
+      ]);
+      if (cfgRes.ok) state.siteConfig = await cfgRes.json();
+      if (projRes.ok) {
+        const projData = await projRes.json();
+        state.projects = projData.projects || [];
+      }
+    } catch (_) {}
+
+    renderProjectsGrid("homeProjectsGrid", state.projects.slice(0, 2));
+    renderProjectsGrid("portfolioProjectsGrid", state.projects);
+    renderContactChannels();
+    injectRequestFallbackEmail();
+  }
+
+  document.addEventListener("DOMContentLoaded", async () => {
+    applyThemeAndLang();
+
+    document.querySelectorAll("[data-nav]").forEach((a) => {
+      a.addEventListener("click", (e) => {
+        const href = a.getAttribute("data-nav");
+        if (!href) return;
+        e.preventDefault();
+        navigate(href, true);
+      });
+    });
+
+    document.getElementById("langToggle")?.addEventListener("click", () => {
+      state.lang = state.lang === "ar" ? "en" : "ar";
+      localStorage.setItem("q9_lang", state.lang);
+      applyThemeAndLang();
+      renderProjectsGrid("homeProjectsGrid", state.projects.slice(0, 2));
+      renderProjectsGrid("portfolioProjectsGrid", state.projects);
+      renderContactChannels();
+    });
+
+    document.getElementById("themeToggle")?.addEventListener("click", () => {
+      state.theme = state.theme === "dark" ? "light" : "dark";
+      localStorage.setItem("q9_theme", state.theme);
+      applyThemeAndLang();
+    });
+
+    document.getElementById("menuToggle")?.addEventListener("click", () => {
+      document.getElementById("navLinks")?.classList.toggle("open");
+    });
+
+    const modal = document.getElementById("projectModal");
+    document.getElementById("modalCloseBtn")?.addEventListener("click", () => {
+      if (modal) {
+        modal.classList.remove("open");
+        modal.style.display = "none";
+      }
+    });
+    modal?.addEventListener("click", (e) => {
+      if (e.target === modal) {
+        modal.classList.remove("open");
+        modal.style.display = "none";
+      }
+    });
+
+    window.addEventListener("popstate", () => {
+      const { page, slug } = getRouteFromPath(window.location.pathname);
+      setActivePage(page);
+      if (slug) openProjectModalBySlug(slug);
+    });
+
+    await bindForms();
+    const { page, slug } = getRouteFromPath(window.location.pathname);
+    setActivePage(page);
+    await loadInitialData();
+    if (slug) openProjectModalBySlug(slug);
   });
 })();
