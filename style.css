@@ -785,10 +785,10 @@ html[dir="rtl"] .hero::before {
 
 .honeypot {
   position: absolute !important;
-  left: -9999px !important;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
   opacity: 0;
   pointer-events: none;
 }
