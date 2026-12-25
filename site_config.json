@@ -1,7 +1,9 @@
 {
   "brand_name": "Q9 Technologies",
   "tagline": "Technology. Innovation. Possibilities.",
-  "email": "",
+  "email": "support@q9.example",
+  "contact_email": "support@q9.example",
+  "support_subject": "مشكلة في طلب نظام - Q9",
   "whatsapp": "",
   "location_ar": "",
   "location_en": "",

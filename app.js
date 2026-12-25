@@ -63,14 +63,14 @@
 
   function setActivePage(pageName) {
     document.querySelectorAll(".page-view").forEach((sec) => {
-      sec.classList.toggle("active", sec.id === `page-${pageName}`);
-      sec.style.display = sec.id === `page-${pageName}` ? "block" : "none";
+      const isActive = sec.id === `page-${pageName}`;
+      sec.classList.toggle("active", isActive);
+      sec.style.display = isActive ? "block" : "none";
     });
     document.querySelectorAll(".nav-link").forEach((a) => {
       a.classList.toggle("active", a.getAttribute("data-route") === pageName);
     });
-    const navLinks = document.getElementById("navLinks");
-    if (navLinks) navLinks.classList.remove("open");
+    document.getElementById("navLinks")?.classList.remove("open");
   }
 
   async function navigate(path, push = true) {
@@ -80,9 +80,7 @@
     }
     const { page, slug } = getRouteFromPath(targetPath);
     setActivePage(page);
-    if (slug) {
-      openProjectModalBySlug(slug);
-    }
+    if (slug) openProjectModalBySlug(slug);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -97,7 +95,9 @@
       .map((p) => {
         const title = state.lang === "en" ? p.title_en || p.title_ar : p.title_ar || p.title_en;
         const summary = state.lang === "en" ? p.summary_en || p.summary_ar : p.summary_ar || p.summary_en;
-        const img = p.image ? `<img src="${esc(p.image)}" alt="${esc(title)}" style="width:100%;max-height:240px;object-fit:cover;border-radius:12px;margin-bottom:14px;" />` : "";
+        const img = p.image
+          ? `<img src="${esc(p.image)}" alt="${esc(title)}" style="width:100%;max-height:240px;object-fit:cover;border-radius:12px;margin-bottom:14px;" />`
+          : "";
         return `
           <article class="card">
             ${img}
@@ -134,7 +134,10 @@
     if (!modal || !body || !p) return;
 
     const title = state.lang === "en" ? p.title_en || p.title_ar : p.title_ar || p.title_en;
-    const desc = state.lang === "en" ? p.description_en || p.description_ar || p.summary_en : p.description_ar || p.description_en || p.summary_ar;
+    const desc =
+      state.lang === "en"
+        ? p.description_en || p.description_ar || p.summary_en
+        : p.description_ar || p.description_en || p.summary_ar;
     const features = Array.isArray(p.features) ? p.features : [];
     const tech = Array.isArray(p.tech) ? p.tech : [];
 
@@ -148,14 +151,11 @@
     modal.classList.add("open");
     modal.style.display = "flex";
 
-    const reqBtn = document.getElementById("modalRequestSimilarBtn");
-    if (reqBtn) {
-      reqBtn.addEventListener("click", () => {
-        modal.classList.remove("open");
-        modal.style.display = "none";
-        navigate("/request");
-      });
-    }
+    document.getElementById("modalRequestSimilarBtn")?.addEventListener("click", () => {
+      modal.classList.remove("open");
+      modal.style.display = "none";
+      navigate("/request");
+    });
   }
 
   function renderContactChannels() {
@@ -178,15 +178,12 @@
     }
     box.innerHTML = rows.join("");
 
-    const copyBtn = document.getElementById("copyContactEmailBtn");
-    if (copyBtn) {
-      copyBtn.addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText(email);
-          copyBtn.textContent = "تم النسخ";
-        } catch (_) {}
-      });
-    }
+    document.getElementById("copyContactEmailBtn")?.addEventListener("click", async (ev) => {
+      try {
+        await navigator.clipboard.writeText(email);
+        ev.currentTarget.textContent = "تم النسخ";
+      } catch (_) {}
+    });
   }
 
   function injectRequestFallbackEmail() {
@@ -248,15 +245,13 @@
           const res = await fetch("/api/requests", { method: "POST", body: fd });
           const data = await res.json().catch(() => ({}));
           if (!res.ok || !data.success) {
-            const email = getContactEmail();
-            showAlert(alertEl, "error", `${data.detail || "تعذر إرسال الطلب."} يمكنك التواصل على: ${email}`);
+            showAlert(alertEl, "error", `${data.detail || "تعذر إرسال الطلب."} يمكنك التواصل على: ${getContactEmail()}`);
             return;
           }
           showAlert(alertEl, "success", `تم إرسال طلبك بنجاح. الرقم المرجعي: ${data.reference_code}`);
           reqForm.reset();
         } catch (_) {
-          const email = getContactEmail();
-          showAlert(alertEl, "error", `تعذر الاتصال بالخادم. تواصل معنا مباشرة على: ${email}`);
+          showAlert(alertEl, "error", `تعذر الاتصال بالخادم. تواصل معنا مباشرة على: ${getContactEmail()}`);
         }
       });
     }
