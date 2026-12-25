@@ -93,19 +93,48 @@ def init_db() -> None:
             """
         )
 
-        # Seed portfolio projects if empty (idempotent)
-        seed_path = config.DATA_DIR / "seed_projects.json"
-        if seed_path.exists():
-            with seed_path.open("r", encoding="utf-8") as f:
-                items = json.load(f)
+        conn.execute("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        # Seed once, so projects deleted from the admin panel stay deleted
+        if not conn.execute("SELECT 1 FROM settings WHERE key = 'seeded_v2'").fetchone():
+            items = json.loads((config.DATA_DIR / "seed_projects.json").read_text(encoding="utf-8"))
             for idx, item in enumerate(items):
                 conn.execute(
-                    """
-                    INSERT OR IGNORE INTO projects (slug, sort_order, is_published, data_json, created_at)
-                    VALUES (?, ?, 1, ?, ?)
-                    """,
+                    "INSERT INTO projects (slug, sort_order, is_published, data_json, created_at) VALUES (?, ?, 1, ?, ?) "
+                    "ON CONFLICT(slug) DO UPDATE SET data_json = excluded.data_json",
                     (item["slug"], idx, json.dumps(item, ensure_ascii=False), _utc_now()),
                 )
+            conn.execute("INSERT OR IGNORE INTO settings VALUES ('seeded_v2', '1')")
+
+
+# ---- Settings & project management ----
+def get_settings() -> dict[str, str]:
+    with get_conn() as conn:
+        return {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM settings")}
+
+
+def set_setting(key: str, value: str) -> None:
+    with get_conn() as conn:
+        conn.execute("INSERT OR REPLACE INTO settings VALUES (?, ?)", (key, value))
+
+
+def list_all_projects() -> list[dict[str, Any]]:
+    with get_conn() as conn:
+        rows = conn.execute("SELECT * FROM projects ORDER BY sort_order, id").fetchall()
+    return [{**json.loads(r["data_json"]), "slug": r["slug"], "published": bool(r["is_published"])} for r in rows]
+
+
+def save_project(slug: str, data: dict[str, Any], published: bool) -> None:
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT INTO projects (slug, sort_order, is_published, data_json, created_at) VALUES (?, 100, ?, ?, ?) "
+            "ON CONFLICT(slug) DO UPDATE SET is_published = excluded.is_published, data_json = excluded.data_json",
+            (slug, int(published), json.dumps(data, ensure_ascii=False), _utc_now()),
+        )
+
+
+def delete_project(slug: str) -> None:
+    with get_conn() as conn:
+        conn.execute("DELETE FROM projects WHERE slug = ?", (slug,))
 
 
 # ---- Public Portfolio Queries ----

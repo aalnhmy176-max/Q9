@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const FALLBACK_EMAIL = "support@q9.example";
+  const FALLBACK_EMAIL = "";
   const DEFAULT_SUBJECT = "مشكلة في طلب نظام - Q9";
 
   const state = {
@@ -84,6 +84,13 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  function projectLinks(p) {
+    const a = (url, label, attr) => url ? `<a class="btn btn-primary btn-sm" href="${esc(url)}" ${attr}>${label}</a>` : "";
+    const en = state.lang === "en";
+    return a(p.file_url, en ? "Download" : (p.file_url || "").endsWith(".apk") ? "تحميل APK" : "تحميل الملف", "download") +
+      a(p.link, en ? "Open link" : "فتح الرابط", 'target="_blank" rel="noopener"');
+  }
+
   function renderProjectsGrid(containerId, projects) {
     const el = document.getElementById(containerId);
     if (!el) return;
@@ -104,6 +111,7 @@
             <h3 class="card-title">${esc(title)}</h3>
             <p class="card-text" style="margin-bottom:16px;">${esc(summary)}</p>
             <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              ${projectLinks(p)}
               <button type="button" class="btn btn-primary btn-sm" data-open-project="${esc(p.slug)}">${esc(t("btn_view_details"))}</button>
               <button type="button" class="btn btn-secondary btn-sm" data-copy-project="${esc(p.slug)}">${esc(t("btn_share_link"))}</button>
             </div>
@@ -138,7 +146,7 @@
       state.lang === "en"
         ? p.description_en || p.description_ar || p.summary_en
         : p.description_ar || p.description_en || p.summary_ar;
-    const features = Array.isArray(p.features) ? p.features : [];
+    const features = (state.lang === "en" && p.features_en) || p.features || [];
     const tech = Array.isArray(p.tech) ? p.tech : [];
 
     body.innerHTML = `
@@ -146,6 +154,7 @@
       <p style="color:var(--text-muted);margin-bottom:16px;white-space:pre-wrap;">${esc(desc)}</p>
       ${features.length ? `<h3 style="margin-bottom:8px;">${esc(t("modal_features"))}</h3><ul style="margin-bottom:14px;">${features.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}
       ${tech.length ? `<h3 style="margin-bottom:8px;">${esc(t("modal_tech"))}</h3><p style="color:var(--text-muted);margin-bottom:18px;">${esc(tech.join(" · "))}</p>` : ""}
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">${projectLinks(p)}</div><br/>
       <button type="button" class="btn btn-primary btn-sm" id="modalRequestSimilarBtn">${esc(t("modal_request_similar"))}</button>
     `;
     modal.classList.add("open");
@@ -166,7 +175,7 @@
     const whatsapp = typeof cfg.whatsapp === "string" ? cfg.whatsapp.trim() : "";
     const subj = encodeURIComponent(cfg.support_subject || DEFAULT_SUBJECT);
 
-    const rows = [
+    const rows = !email ? [] : [
       `<div style="margin-bottom:12px;">
         <strong>البريد الإلكتروني:</strong><br/>
         <a href="mailto:${esc(email)}?subject=${subj}" style="color:var(--blue);text-decoration:underline;">${esc(email)}</a>
@@ -188,8 +197,8 @@
 
   function injectRequestFallbackEmail() {
     const form = document.getElementById("requestForm");
-    if (!form || document.getElementById("q9RequestMailFallback")) return;
     const email = getContactEmail();
+    if (!email || !form || document.getElementById("q9RequestMailFallback")) return;
     const subj = encodeURIComponent(DEFAULT_SUBJECT);
     const box = document.createElement("div");
     box.id = "q9RequestMailFallback";
@@ -208,7 +217,24 @@
     });
   }
 
+  // The server rejects tokens younger than 2s, so fetch early and wait if needed
+  let tokenPromise = null;
+  function prefetchToken() {
+    tokenPromise = requestToken().then((token) => ({ token, at: Date.now() }));
+  }
   async function fetchChallengeToken() {
+    if (!tokenPromise) prefetchToken();
+    let t0 = await tokenPromise;
+    if (!t0.token || Date.now() - t0.at > 6000000) {
+      prefetchToken();
+      t0 = await tokenPromise;
+    }
+    const wait = 3100 - (Date.now() - t0.at);
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    return t0.token;
+  }
+
+  async function requestToken() {
     try {
       const res = await fetch("/api/challenge", { cache: "no-store" });
       if (!res.ok) return "";
@@ -226,6 +252,7 @@
   }
 
   async function bindForms() {
+    prefetchToken();
     const reqForm = document.getElementById("requestForm");
     if (reqForm) {
       reqForm.addEventListener("submit", async (e) => {
@@ -236,6 +263,10 @@
           showAlert(alertEl, "error", "يرجى اختيار منصة واحدة على الأقل.");
           return;
         }
+        const btn = reqForm.querySelector('[type="submit"]');
+        if (btn.disabled) return;
+        btn.disabled = true;
+        showAlert(alertEl, "success", "جارٍ الإرسال...");
         const token = await fetchChallengeToken();
         const fd = new FormData(reqForm);
         fd.set("platforms", JSON.stringify(platforms));
@@ -252,6 +283,8 @@
           reqForm.reset();
         } catch (_) {
           showAlert(alertEl, "error", `تعذر الاتصال بالخادم. تواصل معنا مباشرة على: ${getContactEmail()}`);
+        } finally {
+          btn.disabled = false;
         }
       });
     }

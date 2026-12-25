@@ -67,6 +67,7 @@
       allRequests = reqData.requests || [];
       renderRequestsTable(allRequests);
       renderMessagesTable(msgData.messages || []);
+      await loadExtras();
     } catch (_) {}
   }
 
@@ -218,6 +219,91 @@
     a.click();
   }
 
+  let projects = [];
+
+  function notify(id, ok, msg) {
+    const el = document.getElementById(id);
+    el.className = `alert show alert-${ok ? "success" : "error"}`;
+    el.textContent = msg;
+  }
+
+  async function loadExtras() {
+    const [p, st] = await Promise.all([api("/api/admin/projects"), api("/api/admin/settings")]);
+    projects = (await p.json()).projects || [];
+    const cfg = await st.json();
+    const f = document.getElementById("settingsForm");
+    f.elements.contact_email.value = cfg.contact_email || "";
+    f.elements.whatsapp.value = cfg.whatsapp || "";
+    const list = document.getElementById("projectList");
+    list.innerHTML = projects.map((x, i) => `
+      <div class="card" style="padding:14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <strong>${esc(x.title_ar)}${x.published ? "" : " (مخفي)"}</strong>
+        <span><button type="button" class="btn btn-secondary btn-sm" data-edit="${i}">تعديل / رفع ملف</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-del="${i}">حذف</button></span>
+      </div>`).join("");
+  }
+
+  function initExtras() {
+    const tabs = ["Requests", "Messages", "Projects", "Settings"];
+    tabs.forEach((name) => {
+      document.getElementById(`tab${name}`).addEventListener("click", () => {
+        tabs.forEach((n) => {
+          document.getElementById(`${n.toLowerCase()}Panel`).style.display = n === name ? "block" : "none";
+          document.getElementById(`tab${n}`).className = `btn btn-${n === name ? "primary" : "secondary"} btn-sm`;
+        });
+      });
+    });
+
+    const form = document.getElementById("projectForm");
+    form.addEventListener("reset", () => { form.elements.slug.value = ""; });
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      notify("projectAlert", true, "جارٍ الرفع...");
+      try {
+        const res = await api("/api/admin/projects", { method: "POST", body: new FormData(form) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          notify("projectAlert", false, typeof data.detail === "string" ? data.detail : "تعذر الحفظ، تحقق من الحقول.");
+          return;
+        }
+        form.reset();
+        notify("projectAlert", true, "تم الحفظ.");
+        await loadExtras();
+      } catch (_) {
+        notify("projectAlert", false, "تعذر الرفع.");
+      }
+    });
+
+    document.getElementById("projectList").addEventListener("click", async (e) => {
+      const { edit, del } = e.target.dataset;
+      if (edit !== undefined) {
+        const x = projects[edit];
+        form.reset();
+        form.elements.slug.value = x.slug;
+        form.elements.title.value = x.title_ar || "";
+        form.elements.summary.value = x.summary_ar || "";
+        form.elements.description.value = x.description_ar || "";
+        form.elements.features.value = (x.features || []).join("\n");
+        form.elements.link.value = x.link || "";
+        form.elements.published.checked = x.published;
+        form.scrollIntoView();
+      } else if (del !== undefined && confirm("حذف المشروع نهائياً؟")) {
+        await api(`/api/admin/projects/${projects[del].slug}`, { method: "DELETE" });
+        await loadExtras();
+      }
+    });
+
+    document.getElementById("settingsForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await api("/api/admin/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.fromEntries(new FormData(e.target))),
+      });
+      notify("settingsAlert", res.ok, res.ok ? "تم تحديث بيانات التواصل." : "تعذر الحفظ، تحقق من البريد.");
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -257,18 +343,7 @@
       document.getElementById("detailModal").classList.remove("open");
     });
 
-    document.getElementById("tabRequests").addEventListener("click", () => {
-      document.getElementById("requestsPanel").style.display = "block";
-      document.getElementById("messagesPanel").style.display = "none";
-      document.getElementById("tabRequests").className = "btn btn-primary btn-sm";
-      document.getElementById("tabMessages").className = "btn btn-secondary btn-sm";
-    });
-    document.getElementById("tabMessages").addEventListener("click", () => {
-      document.getElementById("requestsPanel").style.display = "none";
-      document.getElementById("messagesPanel").style.display = "block";
-      document.getElementById("tabMessages").className = "btn btn-primary btn-sm";
-      document.getElementById("tabRequests").className = "btn btn-secondary btn-sm";
-    });
+    initExtras();
 
     try {
       const res = await fetch("/api/admin/me", { credentials: "same-origin" });

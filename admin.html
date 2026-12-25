@@ -70,6 +70,8 @@
         <div style="display:flex;gap:10px;margin-bottom:18px;">
           <button type="button" class="btn btn-primary btn-sm" id="tabRequests">طلبات الأنظمة</button>
           <button type="button" class="btn btn-secondary btn-sm" id="tabMessages">رسائل التواصل</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="tabProjects">المشاريع</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="tabSettings">الإعدادات</button>
         </div>
 
         <div id="requestsPanel">
@@ -118,6 +120,31 @@
               <tbody id="messagesBody"></tbody>
             </table>
           </div>
+        </div>
+        <div id="projectsPanel" style="display:none;">
+          <form id="projectForm" class="form-panel" style="display:grid;gap:14px;margin-bottom:20px;">
+            <input type="hidden" name="slug" />
+            <div class="field"><label>اسم المشروع</label><input class="input" name="title" required minlength="2"/></div>
+<div class="field"><label>وصف مختصر</label><input class="input" name="summary" required minlength="5"/></div>
+<div class="field"><label>الوصف الكامل</label><textarea class="textarea" name="description"></textarea></div>
+            <div class="field"><label>المميزات (ميزة في كل سطر)</label><textarea class="textarea" name="features" rows="6"></textarea></div>
+            <div class="field"><label>رابط المشروع (اختياري)</label><input class="input" name="link" type="url" dir="ltr" placeholder="https://"/></div>
+<div class="field"><label>صورة (اختياري)</label><input class="input" name="image" type="file" accept=".png,.jpg,.jpeg,.webp"/></div>
+<div class="field"><label>ملف للتحميل: APK أو ZIP أو PDF (حتى 90MB)</label><input class="input" name="download" type="file" accept=".apk,.zip,.pdf,.exe,.msi"/></div>
+<label><input type="checkbox" name="published" value="true" checked /> ظاهر في الموقع</label>
+            <div style="display:flex;gap:10px;"><button class="btn btn-primary btn-sm">حفظ المشروع</button><button type="reset" class="btn btn-secondary btn-sm">مشروع جديد</button></div>
+            <div id="projectAlert" class="alert"></div>
+          </form>
+          <div id="projectList" style="display:grid;gap:10px;"></div>
+        </div>
+
+        <div id="settingsPanel" style="display:none;">
+          <form id="settingsForm" class="form-panel" style="display:grid;gap:14px;max-width:520px;">
+            <div class="field"><label>بريد التواصل</label><input class="input" name="contact_email" type="email" required dir="ltr"/></div>
+<div class="field"><label>واتساب</label><input class="input" name="whatsapp" dir="ltr"/></div>
+<button class="btn btn-primary btn-sm">حفظ</button>
+            <div id="settingsAlert" class="alert"></div>
+          </form>
         </div>
       </div>
     </div>

@@ -1,45 +1,36 @@
 [
   {
     "slug": "tajlab",
-    "name": "TajLab",
-    "category": {
-      "ar": "نظام إدارة مختبرات الأسنان",
-      "en": "Dental Laboratory Management System"
-    },
+    "title_ar": "TajLab — النظام المحاسبي لمعمل الأسنان",
+    "title_en": "TajLab — Dental Lab Accounting",
     "image": "/tajlab-preview.jpg",
-    "status": {
-      "ar": "مشروع حالي",
-      "en": "Current Project"
-    },
-    "summary": {
-      "ar": "نظام رقمي لإدارة مختبرات الأسنان، يشمل إدارة الحالات والأطباء والمواد والمخزون والحسابات والمدفوعات والتقارير والمزامنة السحابية.",
-      "en": "A digital management system for dental laboratories covering case tracking, doctors, materials and inventory, billing and payments, reporting, and cloud synchronization."
-    },
-    "description": {
-      "ar": "تم تصميم TajLab لتنظيم العمليات اليومية داخل مختبرات الأسنان ضمن بيئة عمل رقمية موحدة، تتيح متابعة كل حالة بدقة منذ استلامها وحتى تسليمها، مع ربط مباشر ببيانات الأطباء والمخزون والحسابات والتقارير الدورية.",
-      "en": "TajLab is built to streamline daily workflows inside dental laboratories within a unified digital workspace, enabling accurate tracking of every case from intake to delivery while connecting doctors, inventory, accounts, and periodic reports."
-    },
-    "features": {
-      "ar": [
-        "إدارة الحالات ومراحل العمل بدقة من الاستلام حتى التسليم",
-        "سجل متكامل للأطباء والعيادات المتعاملة مع المختبر",
-        "متابعة المواد والمخزون والتنبيهات التشغيلية",
-        "إدارة الحسابات والفواتير والمدفوعات والمستحقات",
-        "تقارير تشغيلية ومالية واضحة لدعم اتخاذ القرار",
-        "مزامنة سحابية للبيانات وضمان استمرارية العمل"
-      ],
-      "en": [
-        "End-to-end case management from intake through final delivery",
-        "Centralized records for partner doctors and dental clinics",
-        "Material and inventory tracking for daily lab operations",
-        "Accounts, invoicing, payments, and balance management",
-        "Clear operational and financial reporting",
-        "Cloud data synchronization for continuity and access"
-      ]
-    },
-    "tech_note": {
-      "ar": "تُشارك تفاصيل البنية التقنية والمكدس البرمجي الكامل عند التواصل وطلب العرض الفني.",
-      "en": "Detailed technical architecture and stack specifications are shared upon technical consultation."
-    }
+    "summary_ar": "نظام محاسبة وإدارة لمعمل تركيبات الأسنان يعمل بدون إنترنت. متاح حالياً كتطبيق Android (APK) فقط.",
+    "summary_en": "Offline accounting and management system for dental labs. Currently available as an Android APK only.",
+    "description_ar": "ينظّم TajLab حالات المعمل وحساباته في تطبيق واحد بواجهة عربية.\nالإصدار المتاح حالياً: تطبيق Android (APK) فقط.",
+    "description_en": "TajLab organizes lab cases and accounts in one Arabic app.\nCurrently available as an Android APK only.",
+    "features": [
+      "يعمل بدون إنترنت",
+      "كشوف حساب للأطباء والعمال والموردين",
+      "تقارير الدخل والمصروفات",
+      "تقرير الحالات والأسنان مع مخطط الأسنان",
+      "تصميم وطباعة الكشوف",
+      "رسائل طلب السداد",
+      "نسخ احتياطي مشفر",
+      "مزامنة سحابية"
+    ],
+    "features_en": [
+      "Works offline",
+      "Statements for doctors, workers and suppliers",
+      "Income and expense reports",
+      "Case and teeth reports with a teeth chart",
+      "Statement design and printing",
+      "Payment request messages",
+      "Encrypted backup",
+      "Cloud sync"
+    ],
+    "tech": [
+      "Android APK"
+    ],
+    "link": ""
   }
 ]

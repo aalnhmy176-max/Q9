@@ -28,7 +28,21 @@ ALLOWED_EXTENSIONS = {
 }
 
 # Signing secret for lightweight form anti-spam tokens
-FORM_SECRET = os.environ.get("Q9_FORM_SECRET") or secrets.token_hex(32)
+def _persisted(name: str, nbytes: int) -> str:
+    """Create a secret once and reuse it across restarts and workers."""
+    path = BASE_DIR / name
+    try:
+        with path.open("x", encoding="utf-8") as f:
+            f.write(secrets.token_urlsafe(nbytes))
+    except FileExistsError:
+        pass
+    return path.read_text(encoding="utf-8").strip()
+
+
+FORM_SECRET = os.environ.get("Q9_FORM_SECRET") or _persisted(".form_secret", 32)
+MEDIA_DIR = UPLOAD_DIR / "media"
+MEDIA_DIR.mkdir(parents=True, exist_ok=True)
+MAX_MEDIA_BYTES = 90 * 1024 * 1024
 
 # Admin credentials (must be set via env in production)
 ADMIN_USERNAME = os.environ.get("Q9_ADMIN_USERNAME", "admin")
@@ -37,7 +51,7 @@ ADMIN_PASSWORD_HASH_ENV = os.environ.get("Q9_ADMIN_PASSWORD_HASH", "")
 
 GENERATED_ADMIN_PASSWORD: str | None = None
 if not ADMIN_PASSWORD_ENV and not ADMIN_PASSWORD_HASH_ENV:
-    GENERATED_ADMIN_PASSWORD = secrets.token_urlsafe(14)
+    GENERATED_ADMIN_PASSWORD = _persisted("admin_password.txt", 14)
 
 
 def load_site_config() -> dict:

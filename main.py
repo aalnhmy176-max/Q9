@@ -19,6 +19,24 @@ import database
 import security
 
 
+# PythonAnywhere (WSGI via a2wsgi) never runs ASGI lifespan events
+database.init_db()
+
+
+def public_config() -> dict:
+    cfg = config.load_site_config()
+    saved = database.get_settings()
+    if "contact_email" in saved:
+        cfg["contact_email"] = cfg["email"] = saved["contact_email"]
+    if "whatsapp" in saved:
+        cfg["whatsapp"] = saved["whatsapp"]
+    # never show the placeholder address
+    for key in ("email", "contact_email"):
+        if str(cfg.get(key, "")).endswith(".example"):
+            cfg[key] = ""
+    return cfg
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     database.init_db()
@@ -112,7 +130,7 @@ def health_check():
 
 @app.get("/api/config")
 def get_public_config():
-    return config.load_site_config()
+    return public_config()
 
 
 @app.get("/api/challenge")
@@ -389,6 +407,117 @@ def admin_download_attachment(req_id: int, _: str = Depends(require_admin)):
 @app.get("/api/admin/messages")
 def admin_list_messages(_: str = Depends(require_admin)):
     return {"messages": database.list_contact_messages()}
+
+
+class SettingsPayload(BaseModel):
+    contact_email: str = Field(..., max_length=160)
+    whatsapp: str = Field("", max_length=40)
+
+
+@app.get("/api/admin/settings")
+def admin_get_settings(_: str = Depends(require_admin)):
+    cfg = public_config()
+    return {"contact_email": cfg.get("contact_email", ""), "whatsapp": cfg.get("whatsapp", "")}
+
+
+@app.put("/api/admin/settings")
+def admin_save_settings(payload: SettingsPayload, _: str = Depends(require_admin)):
+    email = payload.contact_email.strip()
+    if not security.is_valid_email(email):
+        raise HTTPException(status_code=422, detail="بريد إلكتروني غير صحيح.")
+    database.set_setting("contact_email", email)
+    database.set_setting("whatsapp", payload.whatsapp.strip())
+    return {"success": True}
+
+
+IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp"}
+FILE_EXT = {".apk", ".zip", ".pdf", ".exe", ".msi"}
+
+
+def _store_media(upload: Optional[UploadFile], allowed: set) -> str:
+    if not upload or not upload.filename:
+        return ""
+    ext = Path(upload.filename).suffix.lower()
+    if ext not in allowed:
+        raise HTTPException(status_code=422, detail=f"نوع الملف غير مسموح: {ext}")
+    name = f"{uuid.uuid4().hex}{ext}"
+    dest = config.MEDIA_DIR / name
+    size = 0
+    with dest.open("wb") as out:
+        while chunk := upload.file.read(1024 * 1024):
+            size += len(chunk)
+            if size > config.MAX_MEDIA_BYTES:
+                out.close()
+                dest.unlink()
+                raise HTTPException(status_code=413, detail="حجم الملف أكبر من 90MB.")
+            out.write(chunk)
+    return f"/media/{name}"
+
+
+def _remove_media(url: str) -> None:
+    if url.startswith("/media/"):
+        (config.MEDIA_DIR / Path(url).name).unlink(missing_ok=True)
+
+
+@app.get("/media/{name}")
+def serve_media(name: str):
+    path = config.MEDIA_DIR / Path(name).name
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+    kind = "application/vnd.android.package-archive" if path.suffix == ".apk" else None
+    return FileResponse(str(path), media_type=kind, filename=None if path.suffix.lower() in IMAGE_EXT else path.name)
+
+
+@app.get("/api/admin/projects")
+def admin_list_projects(_: str = Depends(require_admin)):
+    return {"projects": database.list_all_projects()}
+
+
+@app.post("/api/admin/projects")
+def admin_save_project(
+    slug: str = Form(""),
+    title: str = Form(..., min_length=2, max_length=120),
+    summary: str = Form(..., min_length=5, max_length=600),
+    description: str = Form("", max_length=5000),
+    features: str = Form("", max_length=5000),
+    link: str = Form("", max_length=500),
+    published: bool = Form(False),
+    image: Optional[UploadFile] = File(None),
+    download: Optional[UploadFile] = File(None),
+    _: str = Depends(require_admin),
+):
+    link = link.strip()
+    if link and not link.startswith(("https://", "http://")):
+        raise HTTPException(status_code=422, detail="الرابط يجب أن يبدأ بـ https://")
+    old = next((p for p in database.list_all_projects() if p["slug"] == slug), None)
+    data = dict(old or {})
+    data.pop("published", None)
+    data["slug"] = old["slug"] if old else f"p-{uuid.uuid4().hex[:8]}"
+    lines = [x.strip() for x in features.splitlines() if x.strip()]
+    data.update(title_ar=title.strip(), summary_ar=summary.strip(), description_ar=description.strip(),
+                features=lines, link=link)
+    # edited Arabic text replaces stale English text
+    if old and (old.get("summary_ar") != data["summary_ar"] or old.get("description_ar") != data["description_ar"]
+                or old.get("features") != lines):
+        for key in ("summary_en", "description_en", "features_en"):
+            data.pop(key, None)
+    for field, upload, allowed in (("image", image, IMAGE_EXT), ("file_url", download, FILE_EXT)):
+        url = _store_media(upload, allowed)
+        if url:
+            _remove_media(data.get(field, ""))
+            data[field] = url
+    database.save_project(data["slug"], data, published)
+    return {"success": True, "slug": data["slug"]}
+
+
+@app.delete("/api/admin/projects/{slug}")
+def admin_delete_project(slug: str, _: str = Depends(require_admin)):
+    old = next((p for p in database.list_all_projects() if p["slug"] == slug), None)
+    if old:
+        _remove_media(old.get("image", ""))
+        _remove_media(old.get("file_url", ""))
+        database.delete_project(slug)
+    return {"success": True}
 
 
 # ---- SEO Routes ----
