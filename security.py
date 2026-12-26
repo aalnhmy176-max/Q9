@@ -4,6 +4,7 @@ Uses Python standard library only — zero external crypto dependencies.
 """
 import hashlib
 import hmac
+import os
 import re
 import secrets
 import time
@@ -29,7 +30,8 @@ def hash_password(password: str, salt: str | None = None) -> str:
 
 def verify_password(password: str, stored_hash: str) -> bool:
     try:
-        algo, iter_s, salt, digest_hex = stored_hash.split("$", 3)
+        cleaned = stored_hash.strip().strip('"').strip("'")
+        algo, iter_s, salt, digest_hex = cleaned.split("$", 3)
         if algo != "pbkdf2_sha256":
             return False
         iterations = int(iter_s)
@@ -39,25 +41,51 @@ def verify_password(password: str, stored_hash: str) -> bool:
             salt.encode("utf-8"),
             iterations,
         )
-        return hmac.compare_digest(dk.hex(), digest_hex)
+        return hmac.compare_digest(dk.hex(), digest_hex.strip().lower())
     except Exception:
         return False
 
 
+def _current_admin_username() -> str:
+    return (os.getenv("Q9_ADMIN_USERNAME") or config.ADMIN_USERNAME or "admin").strip()
+
+
+def _current_admin_hash() -> str:
+    """Resolve active admin password hash dynamically so .env updates loaded
+    before or after import always take effect cleanly.
+    """
+    env_hash = (os.getenv("Q9_ADMIN_PASSWORD_HASH") or config.ADMIN_PASSWORD_HASH_ENV or "").strip()
+    if env_hash:
+        return env_hash.strip('"').strip("'")
+
+    env_pass = os.getenv("Q9_ADMIN_PASSWORD") or config.ADMIN_PASSWORD_ENV or ""
+    if env_pass:
+        return hash_password(env_pass)
+
+    # Fallback generated password (when neither env var is configured)
+    return _FALLBACK_ADMIN_HASH
+
+
 def get_active_admin_hash() -> str:
-    if config.ADMIN_PASSWORD_HASH_ENV:
-        return config.ADMIN_PASSWORD_HASH_ENV
-    raw = config.ADMIN_PASSWORD_ENV or config.GENERATED_ADMIN_PASSWORD or ""
-    return hash_password(raw)
+    return _current_admin_hash()
 
 
-_ACTIVE_ADMIN_HASH = get_active_admin_hash()
+_FALLBACK_ADMIN_HASH = hash_password(config.GENERATED_ADMIN_PASSWORD or "")
 
 
 def verify_admin_credentials(username: str, password: str) -> bool:
-    user_ok = hmac.compare_digest(username.strip(), config.ADMIN_USERNAME)
-    pass_ok = verify_password(password, _ACTIVE_ADMIN_HASH)
+    if not username or not password:
+        return False
+    expected_user = _current_admin_username()
+    user_ok = hmac.compare_digest(username.strip(), expected_user)
+    pass_ok = verify_password(password, _current_admin_hash())
     return user_ok and pass_ok
+
+
+def is_admin_password_configured() -> bool:
+    env_hash = (os.getenv("Q9_ADMIN_PASSWORD_HASH") or config.ADMIN_PASSWORD_HASH_ENV or "").strip()
+    env_pass = (os.getenv("Q9_ADMIN_PASSWORD") or config.ADMIN_PASSWORD_ENV or "").strip()
+    return bool(env_hash or env_pass)
 
 
 def hash_session_token(token: str) -> str:

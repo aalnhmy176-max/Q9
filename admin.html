@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>لوحة الإدارة | Q9 Technologies</title>
+  <title>Q9 Technologies — لوحة التحكم</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
@@ -21,64 +21,63 @@
           <path d="M35 20.5a4.5 4.5 0 1 1-4.5-4.5 4.5 4.5 0 0 1 4.5 4.5v5.5c0 3.2-1.8 5-4.5 5" stroke="#168BFF" stroke-width="3.2" stroke-linecap="round" />
         </svg>
         <span class="brand-text">
-          <span class="brand-name">Q9 Admin</span>
-          <span class="brand-sub">PRIVATE CONSOLE</span>
+          <span class="brand-name">Q9</span>
+          <span class="brand-sub">ADMIN PANEL</span>
         </span>
       </a>
-      <a href="/" class="btn btn-secondary btn-sm">العودة للموقع</a>
+      <div class="nav-actions">
+        <span id="adminUserLabel" style="font-size:0.86rem;color:var(--text-muted);display:none;"></span>
+        <a href="/" class="btn btn-secondary btn-sm">الموقع</a>
+        <button type="button" class="btn btn-secondary btn-sm" id="logoutBtn" style="display:none;">تسجيل الخروج</button>
+      </div>
     </div>
   </header>
 
-  <main class="section">
-    <div class="container">
-      <!-- Login View -->
-      <div id="loginView" style="max-width:440px;margin:48px auto;display:none;">
+  <main>
+    <!-- LOGIN VIEW -->
+    <section id="loginView" class="section" style="min-height:70vh;display:flex;align-items:center;">
+      <div class="container" style="max-width:460px;">
         <div class="form-panel">
-          <h1 style="font-size:1.5rem;margin-bottom:8px;">تسجيل دخول الإدارة</h1>
-          <p class="card-text" style="margin-bottom:24px;">هذه اللوحة خاصة ومحمية. لا يمكن للزوار الوصول إلى الطلبات.</p>
-          <form id="loginForm" style="display:grid;gap:16px;">
-            <div class="field">
-              <label for="loginUser">اسم المستخدم</label>
-              <input id="loginUser" class="input" required autocomplete="username" dir="ltr" />
+          <div style="text-align:center;margin-bottom:24px;">
+            <span class="eyebrow">Q9 Technologies</span>
+            <h1 class="section-title" style="font-size:1.7rem;">دخول لوحة التحكم</h1>
+            <p class="section-subtitle" style="font-size:0.9rem;">أدخل اسم المستخدم وكلمة المرور الخاصة بالإدارة.</p>
+          </div>
+          <form id="loginForm" novalidate>
+            <div style="display:grid;gap:16px;">
+              <div class="field">
+                <label for="loginUsername">اسم المستخدم</label>
+                <input id="loginUsername" name="username" class="input" required autocomplete="username" dir="ltr" />
+              </div>
+              <div class="field">
+                <label for="loginPassword">كلمة المرور</label>
+                <input id="loginPassword" type="password" name="password" class="input" required autocomplete="current-password" dir="ltr" />
+              </div>
+              <button type="submit" class="btn btn-primary" id="loginSubmitBtn">دخول</button>
             </div>
-            <div class="field">
-              <label for="loginPass">كلمة المرور</label>
-              <input id="loginPass" type="password" class="input" required autocomplete="current-password" dir="ltr" />
-            </div>
-            <button type="submit" class="btn btn-primary">دخول</button>
-            <div id="loginError" class="alert alert-error"></div>
+            <div id="loginAlert" class="alert" role="alert"></div>
           </form>
         </div>
       </div>
+    </section>
 
-      <!-- Dashboard View -->
-      <div id="dashboardView" style="display:none;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;margin-bottom:28px;">
-          <div>
-            <h1 style="font-size:1.85rem;font-weight:800;">إدارة طلبات الأنظمة</h1>
-            <p class="card-text">المستخدم الحالي: <strong id="adminUserBadge">admin</strong></p>
-          </div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-secondary btn-sm" id="exportCsvBtn">تصدير CSV</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="refreshBtn">تحديث</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="logoutBtn">تسجيل الخروج</button>
-          </div>
-        </div>
-
+    <!-- DASHBOARD VIEW -->
+    <section id="dashboardView" class="section" style="display:none;">
+      <div class="container">
         <div class="stats-grid" id="statsGrid"></div>
 
-        <div style="display:flex;gap:10px;margin-bottom:18px;">
-          <button type="button" class="btn btn-primary btn-sm" id="tabRequests">طلبات الأنظمة</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="tabMessages">رسائل التواصل</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="tabProjects">المشاريع</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="tabSettings">الإعدادات</button>
+        <div class="toolbar">
+          <button type="button" class="btn btn-primary btn-sm" data-tab="requests">طلبات الأنظمة</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-tab="messages">رسائل التواصل</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-tab="projects">المشاريع</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-tab="settings">الإعدادات</button>
         </div>
 
-        <div id="requestsPanel">
+        <div id="tab-requests">
           <div class="toolbar">
-            <input id="searchInput" class="input" style="max-width:340px;" placeholder="بحث بالاسم أو المرجع أو البريد..." />
-            <select id="filterStatus" class="select" style="max-width:200px;">
-              <option value="">جميع الحالات</option>
+            <input id="reqSearchInput" class="input" placeholder="بحث بالاسم أو الرقم المرجعي..." style="max-width:300px;" />
+            <select id="reqStatusFilter" class="select" style="max-width:200px;">
+              <option value="">كل الحالات</option>
               <option value="new">جديد</option>
               <option value="in_review">قيد المراجعة</option>
               <option value="contacted">تم التواصل</option>
@@ -86,74 +85,87 @@
               <option value="completed">مكتمل</option>
               <option value="rejected">مرفوض</option>
             </select>
+            <button type="button" class="btn btn-secondary btn-sm" id="reqRefreshBtn">تحديث</button>
           </div>
           <div class="table-wrap">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>الرقم المرجعي</th>
-                  <th>العميل / الجهة</th>
-                  <th>نوع النظام</th>
-                  <th>المنصات</th>
+                  <th>المرجع</th>
+                  <th>العميل</th>
+                  <th>النظام</th>
+                  <th>البريد / الهاتف</th>
                   <th>الحالة</th>
                   <th>التاريخ</th>
                   <th>إجراء</th>
                 </tr>
               </thead>
-              <tbody id="requestsBody"></tbody>
+              <tbody id="requestsTableBody"></tbody>
             </table>
           </div>
         </div>
 
-        <div id="messagesPanel" style="display:none;">
+        <div id="tab-messages" style="display:none;">
           <div class="table-wrap">
             <table class="data-table">
               <thead>
                 <tr>
                   <th>المرجع</th>
                   <th>المرسل</th>
+                  <th>البريد</th>
                   <th>الموضوع</th>
                   <th>الرسالة</th>
                   <th>التاريخ</th>
                 </tr>
               </thead>
-              <tbody id="messagesBody"></tbody>
+              <tbody id="messagesTableBody"></tbody>
             </table>
           </div>
         </div>
-        <div id="projectsPanel" style="display:none;">
-          <form id="projectForm" class="form-panel" style="display:grid;gap:14px;margin-bottom:20px;">
-            <input type="hidden" name="slug" />
-            <div class="field"><label>اسم المشروع</label><input class="input" name="title" required minlength="2"/></div>
-<div class="field"><label>وصف مختصر</label><input class="input" name="summary" required minlength="5"/></div>
-<div class="field"><label>الوصف الكامل</label><textarea class="textarea" name="description"></textarea></div>
-            <div class="field"><label>المميزات (ميزة في كل سطر)</label><textarea class="textarea" name="features" rows="6"></textarea></div>
-            <div class="field"><label>رابط المشروع (اختياري)</label><input class="input" name="link" type="url" dir="ltr" placeholder="https://"/></div>
-<div class="field"><label>صورة (اختياري)</label><input class="input" name="image" type="file" accept=".png,.jpg,.jpeg,.webp"/></div>
-<div class="field"><label>ملف للتحميل: APK أو ZIP أو PDF (حتى 90MB)</label><input class="input" name="download" type="file" accept=".apk,.zip,.pdf,.exe,.msi"/></div>
-<label><input type="checkbox" name="published" value="true" checked /> ظاهر في الموقع</label>
-            <div style="display:flex;gap:10px;"><button class="btn btn-primary btn-sm">حفظ المشروع</button><button type="reset" class="btn btn-secondary btn-sm">مشروع جديد</button></div>
-            <div id="projectAlert" class="alert"></div>
-          </form>
-          <div id="projectList" style="display:grid;gap:10px;"></div>
+
+        <div id="tab-projects" style="display:none;">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Slug</th>
+                  <th>العنوان</th>
+                  <th>الحالة</th>
+                  <th>إجراء</th>
+                </tr>
+              </thead>
+              <tbody id="projectsTableBody"></tbody>
+            </table>
+          </div>
         </div>
 
-        <div id="settingsPanel" style="display:none;">
-          <form id="settingsForm" class="form-panel" style="display:grid;gap:14px;max-width:520px;">
-            <div class="field"><label>بريد التواصل</label><input class="input" name="contact_email" type="email" required dir="ltr"/></div>
-<div class="field"><label>واتساب</label><input class="input" name="whatsapp" dir="ltr"/></div>
-<button class="btn btn-primary btn-sm">حفظ</button>
-            <div id="settingsAlert" class="alert"></div>
-          </form>
+        <div id="tab-settings" style="display:none;">
+          <div class="form-panel" style="max-width:560px;">
+            <h2 class="card-title" style="margin-bottom:16px;">إعدادات التواصل</h2>
+            <form id="settingsForm">
+              <div style="display:grid;gap:14px;">
+                <div class="field">
+                  <label for="settingEmail">البريد الإلكتروني</label>
+                  <input id="settingEmail" type="email" class="input" required dir="ltr" />
+                </div>
+                <div class="field">
+                  <label for="settingWhatsapp">رقم واتساب</label>
+                  <input id="settingWhatsapp" class="input" dir="ltr" />
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">حفظ الإعدادات</button>
+              </div>
+              <div id="settingsAlert" class="alert" role="status"></div>
+            </form>
+          </div>
         </div>
       </div>
-    </div>
+    </section>
   </main>
 
-  <div class="modal-backdrop" id="detailModal" role="dialog" aria-modal="true">
+  <div class="modal-backdrop" id="reqModal" role="dialog" aria-modal="true">
     <div class="modal-card">
-      <button type="button" class="modal-close" id="detailCloseBtn">&times;</button>
-      <div class="modal-body" id="detailBody"></div>
+      <button type="button" class="modal-close" id="reqModalClose">&times;</button>
+      <div class="modal-body" id="reqModalBody"></div>
     </div>
   </div>
 

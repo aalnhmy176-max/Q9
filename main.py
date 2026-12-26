@@ -11,7 +11,6 @@ from typing import Optional
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
-from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 import config
@@ -40,12 +39,12 @@ def public_config() -> dict:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     database.init_db()
-    if config.GENERATED_ADMIN_PASSWORD:
+    if not security.is_admin_password_configured() and config.GENERATED_ADMIN_PASSWORD:
         print("=" * 64)
-        print("[Q9 SECURITY] No Q9_ADMIN_PASSWORD env var set.")
+        print("[Q9 SECURITY] No Q9_ADMIN_PASSWORD or Q9_ADMIN_PASSWORD_HASH env var set.")
         print(f"[Q9 SECURITY] Temporary admin username: {config.ADMIN_USERNAME}")
         print(f"[Q9 SECURITY] Temporary admin password: {config.GENERATED_ADMIN_PASSWORD}")
-        print("[Q9 SECURITY] Set Q9_ADMIN_PASSWORD or Q9_ADMIN_PASSWORD_HASH in production!")
+        print("[Q9 SECURITY] Run `python3 set_admin_password.py` to save a permanent password in .env!")
         print("=" * 64)
     yield
 
@@ -58,30 +57,26 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Serve flat static assets directly from root
-_STATIC_ASSETS = {
-    "style.css": "text/css",
-    "i18n.js": "application/javascript",
-    "app.js": "application/javascript",
-    "admin.js": "application/javascript",
-    "tajlab-preview.jpg": "image/jpeg",
-}
 
 @app.get("/style.css")
 def asset_css():
     return FileResponse(str(config.BASE_DIR / "style.css"), media_type="text/css")
 
+
 @app.get("/i18n.js")
 def asset_i18n():
     return FileResponse(str(config.BASE_DIR / "i18n.js"), media_type="application/javascript")
+
 
 @app.get("/app.js")
 def asset_app():
     return FileResponse(str(config.BASE_DIR / "app.js"), media_type="application/javascript")
 
+
 @app.get("/admin.js")
 def asset_admin():
     return FileResponse(str(config.BASE_DIR / "admin.js"), media_type="application/javascript")
+
 
 @app.get("/tajlab-preview.jpg")
 def asset_tajlab():
@@ -95,7 +90,8 @@ async def add_security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
-    if request.url.path.startswith("/api/admin") or request.url.path == "/admin":
+    path = request.url.path.rstrip("/") or "/"
+    if path.startswith("/api/admin") or path == "/admin":
         response.headers["Cache-Control"] = "no-store, private"
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
     return response
@@ -106,6 +102,13 @@ def _client_ip(request: Request) -> str:
     if fwd:
         return fwd.split(",")[0].strip()
     return request.client.host if request.client else "unknown"
+
+
+def _is_https_request(request: Request) -> bool:
+    proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+    if proto:
+        return proto == "https"
+    return request.url.scheme == "https"
 
 
 # ---- Admin Auth Dependency ----
@@ -172,15 +175,12 @@ async def submit_project_request(
     if not security.rate_limiter.allow(f"req:{ip}", max_hits=6, window_seconds=600):
         raise HTTPException(status_code=429, detail="Too many requests. Please try again later.")
 
-    # Honeypot anti-spam
     if website_url.strip():
         raise HTTPException(status_code=400, detail="Request rejected.")
 
-    # Time-based anti-spam token
     if not security.verify_form_token(form_token):
         raise HTTPException(status_code=400, detail="Form session expired or submitted too quickly. Please refresh and retry.")
 
-    # Input validation
     client_name = client_name.strip()
     company_name = company_name.strip()
     email = email.strip()
@@ -213,7 +213,6 @@ async def submit_project_request(
     if not clean_platforms:
         raise HTTPException(status_code=422, detail="Please select at least one target platform.")
 
-    # Handle optional attachment securely
     attachment_original = ""
     attachment_stored = ""
     attachment_size = 0
@@ -311,17 +310,23 @@ def admin_login(payload: LoginPayload, request: Request, response: Response):
     ip = _client_ip(request)
     if not security.rate_limiter.allow(f"login:{ip}", max_hits=10, window_seconds=600):
         raise HTTPException(status_code=429, detail="Too many login attempts. Please wait and try again.")
+    if not security.is_admin_password_configured():
+        raise HTTPException(
+            status_code=503,
+            detail="Admin password is not configured in .env yet. Run `python3 set_admin_password.py` on the server and reload.",
+        )
     if not security.verify_admin_credentials(payload.username, payload.password):
         raise HTTPException(status_code=401, detail="Invalid credentials.")
 
     raw_token = secrets.token_urlsafe(32)
     database.create_admin_session(security.hash_session_token(raw_token), payload.username.strip())
+    cookie_secure = config.COOKIE_SECURE and _is_https_request(request)
     response.set_cookie(
         key=SESSION_COOKIE,
         value=raw_token,
         httponly=True,
         samesite="lax",
-        secure=config.COOKIE_SECURE,
+        secure=cookie_secure,
         max_age=config.SESSION_TTL_HOURS * 3600,
         path="/",
     )
@@ -494,11 +499,18 @@ def admin_save_project(
     data.pop("published", None)
     data["slug"] = old["slug"] if old else f"p-{uuid.uuid4().hex[:8]}"
     lines = [x.strip() for x in features.splitlines() if x.strip()]
-    data.update(title_ar=title.strip(), summary_ar=summary.strip(), description_ar=description.strip(),
-                features=lines, link=link)
-    # edited Arabic text replaces stale English text
-    if old and (old.get("summary_ar") != data["summary_ar"] or old.get("description_ar") != data["description_ar"]
-                or old.get("features") != lines):
+    data.update(
+        title_ar=title.strip(),
+        summary_ar=summary.strip(),
+        description_ar=description.strip(),
+        features=lines,
+        link=link,
+    )
+    if old and (
+        old.get("summary_ar") != data["summary_ar"]
+        or old.get("description_ar") != data["description_ar"]
+        or old.get("features") != lines
+    ):
         for key in ("summary_en", "description_en", "features_en"):
             data.pop(key, None)
     for field, upload, allowed in (("image", image, IMAGE_EXT), ("file_url", download, FILE_EXT)):
@@ -547,8 +559,9 @@ def sitemap_xml():
     return Response(content=xml, media_type="application/xml")
 
 
-# ---- Frontend Page Routes ----
+# ---- Frontend Page Routes (support both /admin and /admin/) ----
 @app.get("/admin", response_class=HTMLResponse)
+@app.get("/admin/", response_class=HTMLResponse)
 def serve_admin():
     admin_file = config.FRONTEND_DIR / "admin.html"
     if not admin_file.exists():
